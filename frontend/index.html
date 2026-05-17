@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>I-ought - IoT 流量智能审查系统</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 20px rgba(0, 212, 255, 0.5); }
+            50% { box-shadow: 0 0 40px rgba(0, 212, 255, 0.8); }
+        }
+        @keyframes threat-blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        @keyframes loading-dots {
+            0%, 60%, 100% { transform: translateY(0); }
+            30% { transform: translateY(-10px); }
+        }
+        .animate-pulse-glow { animation: pulse-glow 2s ease-in-out infinite; }
+        .animate-threat-blink { animation: threat-blink 1s ease-in-out infinite; }
+        .animate-float { animation: float 3s ease-in-out infinite; }
+        .loading-dot { animation: loading-dots 1.4s ease-in-out infinite; }
+        .loading-dot:nth-child(2) { animation-delay: 0.2s; }
+        .loading-dot:nth-child(3) { animation-delay: 0.4s; }
+        .gradient-text {
+            background: linear-gradient(135deg, #00d4ff, #7b2cbf, #ff00ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .bg-grid-pattern {
+            background-image: 
+                linear-gradient(rgba(0, 212, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 212, 255, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-gray-900 via-slate-900 to-gray-900 bg-grid-pattern">
+    <header class="relative py-8 px-6">
+        <div class="max-w-7xl mx-auto">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-4">
+                    <div class="relative">
+                        <div class="w-14 h-14 bg-gradient-to-br from-cyan-500 to-purple-600 rounded-2xl flex items-center justify-center animate-float">
+                            <i class="fa-solid fa-shield-halved text-white text-2xl"></i>
+                        </div>
+                        <div class="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full animate-pulse"></div>
+                    </div>
+                    <div>
+                        <h1 class="text-3xl font-bold gradient-text">I-ought</h1>
+                        <p class="text-gray-400 text-sm">IoT 流量智能审查系统</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 text-gray-400 text-sm">
+                    <span class="relative flex h-3 w-3">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-500 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-3 w-3 bg-cyan-500"></span>
+                    </span>
+                    <span>AI Agent 就绪</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-6 pb-12">
+        <!-- 流量捕获控制面板 -->
+        <div class="glass-card rounded-3xl p-6 mb-8">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-cyan-500/20 flex items-center justify-center">
+                        <i class="fa-solid fa-wifi text-cyan-400"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-semibold text-white">流量捕获</h3>
+                        <div class="flex items-center gap-2 mt-1">
+                            <span id="captureStatusDot" class="relative inline-flex rounded-full h-2 w-2 bg-gray-500"></span>
+                            <span id="captureStatus" class="text-gray-400 text-sm">未捕获</span>
+                            <span id="trafficCount" class="text-gray-500 text-sm ml-4">已捕获: 0 条</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="flex flex-wrap items-center gap-3">
+                    <select id="interfaceSelect" class="bg-gray-800 text-white px-4 py-2 rounded-xl border border-gray-700 text-sm">
+                        <option value="">选择网络接口</option>
+                    </select>
+                    
+                    <button 
+                        id="startCaptureBtn"
+                        class="px-5 py-2 bg-green-600 hover:bg-green-700 text-white rounded-xl font-medium text-sm transition-colors flex items-center gap-2"
+                    >
+                        <i class="fa-solid fa-play"></i>
+                        开始捕获
+                    </button>
+                    
+                    <button 
+                        id="stopCaptureBtn"
+                        class="px-5 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl font-medium text-sm transition-colors flex items-center gap-2 hidden"
+                    >
+                        <i class="fa-solid fa-stop"></i>
+                        停止捕获
+                    </button>
+                    
+                    <button 
+                        id="refreshInterfacesBtn"
+                        class="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-xl text-sm transition-colors"
+                    >
+                        <i class="fa-solid fa-sync"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 实时监控控制面板 -->
+        <div class="glass-card rounded-3xl p-6 mb-8">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-purple-500/20 flex items-center justify-center">
+                        <i class="fa-solid fa-eye text-purple-400"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-semibold text-white">实时监控</h3>
+                        <div class="flex items-center gap-2 mt-1">
+                            <span id="monitorStatusDot" class="relative inline-flex rounded-full h-2 w-2 bg-gray-500"></span>
+                            <span id="monitorStatus" class="text-gray-400 text-sm">未启动</span>
+                            <span id="alertCount" class="text-red-400 text-sm ml-4">告警: 0</span>
+                            <span id="monitorInterval" class="text-gray-500 text-sm ml-2">| 间隔: 10秒</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="flex flex-wrap items-center gap-3">
+                    <button 
+                        id="startMonitorBtn"
+                        class="px-5 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-medium text-sm transition-colors flex items-center gap-2"
+                    >
+                        <i class="fa-solid fa-radar"></i>
+                        启动监控
+                    </button>
+                    
+                    <button 
+                        id="stopMonitorBtn"
+                        class="px-5 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl font-medium text-sm transition-colors flex items-center gap-2 hidden"
+                    >
+                        <i class="fa-solid fa-stop"></i>
+                        停止监控
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 实时告警面板 -->
+        <div id="alertsPanel" class="glass-card rounded-3xl p-6 mb-8 hidden">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-semibold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-bell text-red-400"></i>
+                    实时告警
+                    <span id="alertBadge" class="px-2 py-1 bg-red-500 text-white text-xs rounded-full">0</span>
+                </h3>
+                <button id="refreshAlertsBtn" class="text-gray-400 hover:text-white text-sm">
+                    <i class="fa-solid fa-sync"></i> 刷新
+                </button>
+            </div>
+            <div id="alertsList" class="space-y-3 max-h-96 overflow-y-auto">
+                <!-- 告警列表将在这里动态生成 -->
+            </div>
+        </div>
+        
+        <!-- AI 分析按钮 -->
+        <div class="text-center mb-12">
+            <button 
+                id="analyzeBtn"
+                class="group relative px-12 py-4 bg-gradient-to-r from-cyan-500 to-purple-600 rounded-2xl font-semibold text-white text-lg shadow-lg hover:shadow-cyan-500/50 transition-all duration-300 hover:scale-105 animate-pulse-glow"
+            >
+                <span class="flex items-center gap-3">
+                    <i class="fa-solid fa-play"></i>
+                    启动 AI 流量审查
+                </span>
+            </button>
+            <p class="mt-4 text-gray-500 text-sm">点击后 AI 将对已捕获的流量进行智能分析</p>
+            <p id="trafficSource" class="mt-2 text-gray-600 text-xs"></p>
+        </div>
+
+        <div id="loadingSection" class="hidden">
+            <div class="glass-card rounded-3xl p-8 max-w-2xl mx-auto">
+                <div class="text-center">
+                    <div class="flex justify-center gap-2 mb-6">
+                        <div class="w-3 h-3 bg-cyan-500 rounded-full loading-dot"></div>
+                        <div class="w-3 h-3 bg-purple-500 rounded-full loading-dot"></div>
+                        <div class="w-3 h-3 bg-pink-500 rounded-full loading-dot"></div>
+                    </div>
+                    <h3 class="text-xl font-semibold text-white mb-2">AI Agent 正在执行分析...</h3>
+                    <div id="loadingStatus" class="text-gray-400 text-sm">正在调用威胁情报数据库...</div>
+                </div>
+                <div class="mt-8">
+                    <div class="h-2 bg-gray-800 rounded-full overflow-hidden">
+                        <div id="loadingBar" class="h-full bg-gradient-to-r from-cyan-500 to-purple-600 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="resultsSection" class="hidden">
+            <div class="mb-6">
+                <h2 class="text-xl font-semibold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-search"></i>
+                    AI 分析结果
+                </h2>
+                <p class="text-gray-400 text-sm">共检测 <span id="resultCount">0</span> 条流量</p>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6" id="resultsGrid"></div>
+        </div>
+
+        <div id="emptyState" class="glass-card rounded-3xl p-12 text-center">
+            <div class="w-24 h-24 mx-auto mb-6 bg-gradient-to-br from-gray-800 to-gray-700 rounded-full flex items-center justify-center">
+                <i class="fa-solid fa-network-wired text-gray-500 text-4xl"></i>
+            </div>
+            <h3 class="text-xl font-semibold text-white mb-2">等待开始分析</h3>
+            <p class="text-gray-400">点击上方按钮启动 AI 流量审查系统</p>
+        </div>
+    </main>
+
+    <footer class="py-6 border-t border-gray-800">
+        <div class="max-w-7xl mx-auto px-6 text-center text-gray-500 text-sm">
+            I-ought v1.0 | Powered by LangChain (Mock Mode Available)
+        </div>
+    </footer>
+
+    <template id="resultCardTemplate">
+        <div class="glass-card rounded-2xl p-6 transition-all duration-300 hover:scale-[1.02]">
+            <div class="flex items-start justify-between mb-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 rounded-xl flex items-center justify-center" id="statusIcon">
+                        <i class="fa-solid fa-shield-check text-xl"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-semibold text-white" id="deviceType">设备类型</h3>
+                        <p class="text-gray-400 text-sm" id="threatType">威胁类型</p>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <div class="text-sm text-gray-400">置信度</div>
+                    <div class="text-lg font-bold" id="confidence">0%</div>
+                </div>
+            </div>
+
+            <div class="bg-gray-800/50 rounded-xl p-4 mb-4">
+                <div class="grid grid-cols-2 gap-3 text-sm">
+                    <div>
+                        <span class="text-gray-500">源IP</span>
+                        <p class="text-white font-mono" id="srcIp">-</p>
+                    </div>
+                    <div>
+                        <span class="text-gray-500">目标IP</span>
+                        <p class="text-white font-mono" id="dstIp">-</p>
+                    </div>
+                    <div>
+                        <span class="text-gray-500">协议/端口</span>
+                        <p class="text-white font-mono" id="protocolPort">-</p>
+                    </div>
+                    <div>
+                        <span class="text-gray-500">流量大小</span>
+                        <p class="text-white font-mono" id="size">-</p>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <div class="flex items-center gap-2 mb-2">
+                    <i class="fa-solid fa-brain text-purple-500"></i>
+                    <span class="text-sm font-medium text-gray-300">AI 推理过程</span>
+                </div>
+                <div class="bg-gradient-to-br from-purple-900/30 to-cyan-900/30 rounded-xl p-4 border border-purple-500/20">
+                    <p class="text-gray-300 text-sm leading-relaxed" id="reasoning">-</p>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <script>
+        const API_BASE = '/api';
+        let statusPollingInterval = null;
+        const loadingMessages = [
+            '正在调用威胁情报数据库...',
+            '查询设备行为画像...',
+            '分析流量特征...',
+            '综合评估威胁等级...',
+            '生成分析报告...'
+        ];
+
+        async function loadInterfaces() {
+            const select = document.getElementById('interfaceSelect');
+            try {
+                const response = await fetch(`${API_BASE}/traffic/interfaces`);
+                const data = await response.json();
+                
+                select.innerHTML = '<option value="">选择网络接口</option>';
+                
+                if (data.available && data.interfaces) {
+                    data.interfaces.forEach(iface => {
+                        const option = document.createElement('option');
+                        option.value = iface.name;
+                        option.textContent = `${iface.name} (${iface.address})`;
+                        select.appendChild(option);
+                    });
+                }
+            } catch (error) {
+                console.error('Failed to load interfaces:', error);
+            }
+        }
+
+        async function startCapture() {
+            const interfaceSelect = document.getElementById('interfaceSelect');
+            const interfaceName = interfaceSelect.value || null;
+            
+            try {
+                const response = await fetch(`${API_BASE}/traffic/start${interfaceName ? `?interface=${encodeURIComponent(interfaceName)}` : ''}`, {
+                    method: 'POST'
+                });
+                const data = await response.json();
+                
+                if (data.success) {
+                    updateCaptureStatus(true);
+                }
+            } catch (error) {
+                console.error('Failed to start capture:', error);
+            }
+        }
+
+        async function stopCapture() {
+            try {
+                const response = await fetch(`${API_BASE}/traffic/stop`, {
+                    method: 'POST'
+                });
+                const data = await response.json();
+                
+                if (data.success) {
+                    updateCaptureStatus(false);
+                }
+            } catch (error) {
+                console.error('Failed to stop capture:', error);
+            }
+        }
+
+        async function checkStatus() {
+            try {
+                const response = await fetch(`${API_BASE}/traffic/status`);
+                const data = await response.json();
+                
+                updateCaptureStatus(data.capture_active);
+                document.getElementById('trafficCount').textContent = `已捕获: ${data.captured_count} 条`;
+            } catch (error) {
+                console.error('Failed to check status:', error);
+            }
+        }
+
+        function updateCaptureStatus(active) {
+            const statusDot = document.getElementById('captureStatusDot');
+            const statusText = document.getElementById('captureStatus');
+            const startBtn = document.getElementById('startCaptureBtn');
+            const stopBtn = document.getElementById('stopCaptureBtn');
+            
+            if (active) {
+                statusDot.className = 'relative inline-flex rounded-full h-2 w-2 bg-green-500 animate-pulse';
+                statusText.textContent = '捕获中...';
+                statusText.className = 'text-green-400 text-sm';
+                startBtn.classList.add('hidden');
+                stopBtn.classList.remove('hidden');
+            } else {
+                statusDot.className = 'relative inline-flex rounded-full h-2 w-2 bg-gray-500';
+                statusText.textContent = '未捕获';
+                statusText.className = 'text-gray-400 text-sm';
+                startBtn.classList.remove('hidden');
+                stopBtn.classList.add('hidden');
+            }
+        }
+
+        function startStatusPolling() {
+            if (statusPollingInterval) return;
+            statusPollingInterval = setInterval(checkStatus, 2000);
+            checkStatus();
+        }
+
+        // ==================== 实时监控功能 ====================
+        let monitorPollingInterval = null;
+
+        async function startMonitor() {
+            try {
+                const response = await fetch(`${API_BASE}/monitor/start`, { method: 'POST' });
+                const data = await response.json();
+                if (data.success) {
+                    updateMonitorStatus(true);
+                    startMonitorPolling();
+                }
+            } catch (error) {
+                console.error('Failed to start monitor:', error);
+            }
+        }
+
+        async function stopMonitor() {
+            try {
+                const response = await fetch(`${API_BASE}/monitor/stop`, { method: 'POST' });
+                const data = await response.json();
+                if (data.success) {
+                    updateMonitorStatus(false);
+                    stopMonitorPolling();
+                }
+            } catch (error) {
+                console.error('Failed to stop monitor:', error);
+            }
+        }
+
+        async function checkMonitorStatus() {
+            try {
+                const response = await fetch(`${API_BASE}/monitor/status`);
+                const data = await response.json();
+                
+                updateMonitorStatus(data.monitoring_active);
+                document.getElementById('alertCount').textContent = `告警: ${data.unhandled_alerts}`;
+                document.getElementById('monitorInterval').textContent = `| 间隔: ${data.interval}秒`;
+                
+                if (data.unhandled_alerts > 0) {
+                    document.getElementById('alertsPanel').classList.remove('hidden');
+                    loadAlerts();
+                }
+            } catch (error) {
+                console.error('Failed to check monitor status:', error);
+            }
+        }
+
+        function updateMonitorStatus(active) {
+            const statusDot = document.getElementById('monitorStatusDot');
+            const statusText = document.getElementById('monitorStatus');
+            const startBtn = document.getElementById('startMonitorBtn');
+            const stopBtn = document.getElementById('stopMonitorBtn');
+            
+            if (active) {
+                statusDot.className = 'relative inline-flex rounded-full h-2 w-2 bg-purple-500 animate-pulse';
+                statusText.textContent = '监控中...';
+                statusText.className = 'text-purple-400 text-sm';
+                startBtn.classList.add('hidden');
+                stopBtn.classList.remove('hidden');
+            } else {
+                statusDot.className = 'relative inline-flex rounded-full h-2 w-2 bg-gray-500';
+                statusText.textContent = '未启动';
+                statusText.className = 'text-gray-400 text-sm';
+                startBtn.classList.remove('hidden');
+                stopBtn.classList.add('hidden');
+            }
+        }
+
+        function startMonitorPolling() {
+            if (monitorPollingInterval) return;
+            monitorPollingInterval = setInterval(checkMonitorStatus, 3000);
+            checkMonitorStatus();
+        }
+
+        function stopMonitorPolling() {
+            if (monitorPollingInterval) {
+                clearInterval(monitorPollingInterval);
+                monitorPollingInterval = null;
+            }
+        }
+
+        async function loadAlerts() {
+            try {
+                const response = await fetch(`${API_BASE}/monitor/alerts?unhandled_only=true`);
+                const data = await response.json();
+                
+                const alertsList = document.getElementById('alertsList');
+                const alertBadge = document.getElementById('alertBadge');
+                
+                alertBadge.textContent = data.alerts.length;
+                
+                if (data.alerts.length === 0) {
+                    alertsList.innerHTML = '<p class="text-gray-400 text-center py-4">暂无告警</p>';
+                    return;
+                }
+                
+                alertsList.innerHTML = data.alerts.map(alert => `
+                    <div class="bg-red-900/20 border border-red-500/30 rounded-xl p-4 animate-threat-blink">
+                        <div class="flex items-start justify-between">
+                            <div class="flex-1">
+                                <div class="flex items-center gap-2 mb-2">
+                                    <i class="fa-solid fa-triangle-exclamation text-red-400"></i>
+                                    <span class="text-red-400 font-medium">${alert.analysis.threat_type}</span>
+                                    <span class="text-gray-500 text-sm">${alert.timestamp}</span>
+                                </div>
+                                <div class="text-sm text-gray-300 mb-2">
+                                    <span class="font-mono">${alert.traffic.src_ip}</span>
+                                    <i class="fa-solid fa-arrow-right mx-2 text-gray-500"></i>
+                                    <span class="font-mono">${alert.traffic.dst_ip}:${alert.traffic.dst_port}</span>
+                                </div>
+                                <div class="text-sm text-gray-400">
+                                    设备: ${alert.traffic.device_type} | 协议: ${alert.traffic.protocol} | 大小: ${formatBytes(alert.traffic.size)}
+                                </div>
+                                <div class="mt-2 text-sm text-gray-300 bg-gray-800/50 rounded-lg p-2">
+                                    <i class="fa-solid fa-brain text-purple-400 mr-1"></i>
+                                    ${alert.analysis.reasoning}
+                                </div>
+                            </div>
+                            <button 
+                                onclick="resolveAlert(${alert.id})"
+                                class="ml-4 px-3 py-1 bg-gray-700 hover:bg-gray-600 text-white text-sm rounded-lg"
+                            >
+                                处理
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Failed to load alerts:', error);
+            }
+        }
+
+        async function resolveAlert(alertId) {
+            try {
+                const response = await fetch(`${API_BASE}/monitor/alerts/${alertId}/resolve`, { method: 'POST' });
+                const data = await response.json();
+                if (data.success) {
+                    loadAlerts();
+                    checkMonitorStatus();
+                }
+            } catch (error) {
+                console.error('Failed to resolve alert:', error);
+            }
+        }
+
+        async function analyzeTraffic() {
+            const analyzeBtn = document.getElementById('analyzeBtn');
+            const loadingSection = document.getElementById('loadingSection');
+            const resultsSection = document.getElementById('resultsSection');
+            const emptyState = document.getElementById('emptyState');
+            const loadingBar = document.getElementById('loadingBar');
+            const loadingStatus = document.getElementById('loadingStatus');
+            const trafficSource = document.getElementById('trafficSource');
+
+            analyzeBtn.disabled = true;
+            analyzeBtn.classList.remove('animate-pulse-glow');
+            loadingSection.classList.remove('hidden');
+            resultsSection.classList.add('hidden');
+            emptyState.classList.add('hidden');
+
+            let progress = 0;
+            let msgIndex = 0;
+            const progressInterval = setInterval(() => {
+                progress += Math.random() * 15 + 5;
+                if (progress > 90) progress = 90;
+                loadingBar.style.width = `${progress}%`;
+                msgIndex = (msgIndex + 1) % loadingMessages.length;
+                loadingStatus.textContent = loadingMessages[msgIndex];
+            }, 500);
+
+            try {
+                const response = await fetch(`${API_BASE}/traffic/analyze_all`);
+                const data = await response.json();
+
+                clearInterval(progressInterval);
+                loadingBar.style.width = '100%';
+                loadingStatus.textContent = '分析完成！';
+                
+                await new Promise(resolve => setTimeout(resolve, 500));
+
+                loadingSection.classList.add('hidden');
+                resultsSection.classList.remove('hidden');
+                
+                trafficSource.textContent = data.using_real_traffic ? 
+                    '使用真实网络流量' : '使用模拟流量数据';
+                trafficSource.className = data.using_real_traffic ? 
+                    'mt-2 text-green-500 text-xs' : 'mt-2 text-yellow-500 text-xs';
+                
+                renderResults(data.results);
+            } catch (error) {
+                clearInterval(progressInterval);
+                loadingStatus.textContent = `分析失败: ${error.message}`;
+                loadingStatus.style.color = '#ef4444';
+            } finally {
+                analyzeBtn.disabled = false;
+                analyzeBtn.classList.add('animate-pulse-glow');
+            }
+        }
+
+        function renderResults(results) {
+            const resultsGrid = document.getElementById('resultsGrid');
+            const resultCount = document.getElementById('resultCount');
+            
+            resultCount.textContent = results.length;
+            resultsGrid.innerHTML = '';
+
+            results.forEach((item, index) => {
+                const traffic = item.traffic;
+                const analysis = item.analysis;
+                const isAnomaly = analysis.is_anomaly;
+
+                const template = document.getElementById('resultCardTemplate');
+                const card = template.content.cloneNode(true);
+
+                const statusIcon = card.querySelector('#statusIcon');
+                if (isAnomaly) {
+                    statusIcon.className = 'w-12 h-12 rounded-xl bg-red-500/20 flex items-center justify-center animate-threat-blink';
+                    statusIcon.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-red-500 text-xl"></i>';
+                } else {
+                    statusIcon.className = 'w-12 h-12 rounded-xl bg-green-500/20 flex items-center justify-center';
+                    statusIcon.innerHTML = '<i class="fa-solid fa-shield-check text-green-500 text-xl"></i>';
+                }
+
+                card.querySelector('#deviceType').textContent = traffic.device_type;
+                card.querySelector('#threatType').textContent = analysis.threat_type;
+                card.querySelector('#confidence').textContent = `${Math.round(analysis.confidence * 100)}%`;
+                card.querySelector('#srcIp').textContent = traffic.src_ip;
+                card.querySelector('#dstIp').textContent = traffic.dst_ip;
+                card.querySelector('#protocolPort').textContent = `${traffic.protocol}/${traffic.dst_port}`;
+                card.querySelector('#size').textContent = formatBytes(traffic.size);
+                card.querySelector('#reasoning').textContent = analysis.reasoning;
+
+                const cardElement = card.firstElementChild;
+                cardElement.style.animationDelay = `${index * 0.1}s`;
+
+                resultsGrid.appendChild(card);
+            });
+        }
+
+        function formatBytes(bytes) {
+            if (bytes < 1024) return `${bytes} B`;
+            if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+            return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+        }
+
+        document.getElementById('analyzeBtn').addEventListener('click', analyzeTraffic);
+        document.getElementById('startCaptureBtn').addEventListener('click', startCapture);
+        document.getElementById('stopCaptureBtn').addEventListener('click', stopCapture);
+        document.getElementById('refreshInterfacesBtn').addEventListener('click', loadInterfaces);
+        document.getElementById('startMonitorBtn').addEventListener('click', startMonitor);
+        document.getElementById('stopMonitorBtn').addEventListener('click', stopMonitor);
+        document.getElementById('refreshAlertsBtn').addEventListener('click', loadAlerts);
+
+        loadInterfaces();
+        startStatusPolling();
+    </script>
+</body>
+</html>
